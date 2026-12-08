@@ -9,6 +9,12 @@ The version shown in the app's Settings → About panel is read from the latest
 entry below (see `loadAppVersion()` in `js/app.js`), so this file is the single
 source of truth for the app version.
 
+## [0.4.4] - 2026-12-08
+
+### Added
+- Asks the browser to keep the app's data permanently as soon as the app opens, and shows in Settings whether it agreed.
+- Backup reminder when the last export is more than 7 days old (or none exists yet).
+
 ## [0.4.3] - 2026-11-19
 
 ### Changed

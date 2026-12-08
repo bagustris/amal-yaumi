@@ -261,10 +261,14 @@ const AmalStore = (() => {
   if (channel) channel.onmessage = reloadFromDb;
   function onExternalChange(fn) { onExternal = fn; }
 
+  // Asks the browser not to evict this site's data under storage pressure.
+  // Resolves true (granted), false (refused) or null (unsupported / unknown).
   async function requestPersistence() {
     try {
-      if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
-    } catch { /* best effort */ }
+      if (!navigator.storage || !navigator.storage.persist) return null;
+      if (navigator.storage.persisted && await navigator.storage.persisted()) return true;
+      return await navigator.storage.persist();
+    } catch { return null; }
   }
 
   // ---------- Backup / restore ----------

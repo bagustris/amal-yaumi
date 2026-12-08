@@ -57,6 +57,8 @@ const state = {
   metric: 'prayers',
   sel: null, // selected bucket index in trends
   storageOk: true,
+  persisted: null, // true | false | null (unknown)
+  persistRetried: false,
   status: 'idle', // idle | saved | error
 };
 
@@ -96,9 +98,30 @@ function setStatus(s) {
   if (node) paintStatus(node);
 }
 
+const BACKUP_STALE_DAYS = 7;
+
 function backupText() {
   const last = SettingsManager.get('lastBackup');
-  return last ? `Last backup: ${fmtShortY(last.slice(0, 10))}` : 'No backup exported yet.';
+  if (!last) return AmalStore.all().length ? 'No backup exported yet — export one in Settings to protect your records.' : 'No backup exported yet.';
+  const age = (Date.now() - Date.parse(last)) / 86400000;
+  const base = `Last backup: ${fmtShortY(last.slice(0, 10))}`;
+  return age > BACKUP_STALE_DAYS ? `${base} — time for a new backup (Settings → Export).` : base;
+}
+
+function persistText() {
+  if (!state.storageOk) return 'Records are not being saved on this device (storage unavailable).';
+  if (state.persisted === true) return 'Browser storage: protected from automatic cleanup.';
+  if (state.persisted === false) return 'Browser storage: not protected — the browser may delete it when space is low. Export backups regularly.';
+  return 'Browser storage: protection status unavailable in this browser. Export backups regularly.';
+}
+
+function backupStatusText() { return [backupText(), persistText()].filter(Boolean).join(' '); }
+
+// Asks the browser to keep our data; updates the cached result and Settings text.
+async function checkPersistence() {
+  state.persisted = await AmalStore.requestPersistence();
+  const node = document.getElementById('backup-status');
+  if (node) node.textContent = backupStatusText();
 }
 
 function paintStatus(node) {
@@ -115,7 +138,12 @@ function mutate(fn) {
   fn(state.day);
   state.day.updated_at = AmalStore.nowStamp();
   AmalStore.save(state.day).then(
-    () => { setStatus('saved'); AmalStore.requestPersistence(); },
+    () => {
+      setStatus('saved');
+      // One retry after the first successful save (browsers may grant once the site has data);
+      // never repeated, so browsers that prompt for this permission don't keep interrupting.
+      if (state.persisted !== true && !state.persistRetried) { state.persistRetried = true; checkPersistence(); }
+    },
     () => setStatus('error'),
   );
 }
@@ -901,7 +929,7 @@ function refreshSettingsUi() {
   $('set-infaq-amount').checked = !!s.infaqAmount;
   $('row-currency').classList.toggle('hidden', !s.infaqAmount);
   $('set-currency').value = s.currency || '';
-  $('backup-status').textContent = backupText();
+  $('backup-status').textContent = backupStatusText();
 }
 
 function buildToggles() {
@@ -951,7 +979,7 @@ function exportBackup() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   SettingsManager.set('lastBackup', AmalStore.nowStamp());
-  $('backup-status').textContent = backupText();
+  $('backup-status').textContent = backupStatusText();
 }
 
 async function handleImportFile(file) {
@@ -1085,6 +1113,7 @@ async function loadAppVersion() {
   initSettingsPanel();
   loadAppVersion();
   state.storageOk = await AmalStore.init();
+  checkPersistence();
   AmalStore.onExternalChange(() => {
     if (!state.day) return;
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
