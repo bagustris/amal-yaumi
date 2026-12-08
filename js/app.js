@@ -57,6 +57,7 @@ const state = {
   metric: 'prayers',
   sel: null, // selected bucket index in trends
   storageOk: true,
+  persisted: null, // true | false | null (unknown)
   status: 'idle', // idle | saved | error
 };
 
@@ -96,9 +97,20 @@ function setStatus(s) {
   if (node) paintStatus(node);
 }
 
+const BACKUP_STALE_DAYS = 7;
+
 function backupText() {
   const last = SettingsManager.get('lastBackup');
-  return last ? `Last backup: ${fmtShortY(last.slice(0, 10))}` : 'No backup exported yet.';
+  if (!last) return AmalStore.all().length ? 'No backup exported yet — export one in Settings to protect your records.' : 'No backup exported yet.';
+  const age = (Date.now() - Date.parse(last)) / 86400000;
+  const base = `Last backup: ${fmtShortY(last.slice(0, 10))}`;
+  return age > BACKUP_STALE_DAYS ? `${base} — time for a new backup (Settings → Export).` : base;
+}
+
+function persistText() {
+  if (state.persisted === true) return 'Browser storage: protected from automatic cleanup.';
+  if (state.persisted === false) return 'Browser storage: not protected — the browser may delete it when space is low. Export backups regularly.';
+  return '';
 }
 
 function paintStatus(node) {
@@ -901,7 +913,7 @@ function refreshSettingsUi() {
   $('set-infaq-amount').checked = !!s.infaqAmount;
   $('row-currency').classList.toggle('hidden', !s.infaqAmount);
   $('set-currency').value = s.currency || '';
-  $('backup-status').textContent = backupText();
+  $('backup-status').textContent = [backupText(), persistText()].filter(Boolean).join(' ');
 }
 
 function buildToggles() {
@@ -1085,6 +1097,7 @@ async function loadAppVersion() {
   initSettingsPanel();
   loadAppVersion();
   state.storageOk = await AmalStore.init();
+  AmalStore.requestPersistence().then((ok) => { state.persisted = ok; refreshSettingsUi(); });
   AmalStore.onExternalChange(() => {
     if (!state.day) return;
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
