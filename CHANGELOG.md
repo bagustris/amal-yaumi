@@ -9,6 +9,12 @@ The version shown in the app's Settings → About panel is read from the latest
 entry below (see `loadAppVersion()` in `js/app.js`), so this file is the single
 source of truth for the app version.
 
+## [0.4.5] - 2026-12-14
+
+### Fixed
+- Updating this app no longer deletes the offline caches of other apps on the same
+  site; only this app's old caches are removed.
+
 ## [0.4.4] - 2026-12-08
 
 ### Added

@@ -1,4 +1,6 @@
-const CACHE_VERSION = 'amal-yaumi-v22';
+const CACHE_VERSION = 'amal-yaumi-v23';
+// Every app on this origin shares CacheStorage: only ever delete our own caches.
+const CACHE_PREFIX = 'amal-yaumi-';
 
 // Explicit list; must mirror every <script>/<link> in index.html.
 // Bump CACHE_VERSION whenever any of these change.
@@ -29,7 +31,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_VERSION).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
