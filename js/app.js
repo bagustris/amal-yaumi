@@ -209,10 +209,12 @@ function quranUnit() {
   return state.day.quran.value !== null ? state.day.quran.unit : SettingsManager.get('quranUnit');
 }
 
-function setCount(key, value) {
+// `unit`: the Quran unit shown on the card. Emptying the field while typing clears the
+// stored unit, so the number typed next must not fall back to the one in Settings.
+function setCount(key, value, unit = quranUnit()) {
   mutate((d) => {
     if (key === 'quran') {
-      d.quran = value === null ? { unit: null, value: null } : { unit: quranUnit(), value };
+      d.quran = value === null ? { unit: null, value: null } : { unit, value };
     } else {
       d[COUNT_FIELD[key]] = value;
     }
@@ -240,13 +242,13 @@ function counterCard(key, title, hint) {
         class: 'count-input' + (stored === null ? ' unset' : ''),
         type: 'text', inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off',
         placeholder: '0', value: String(value),
-        'data-key': key, 'data-fid': `in-${key}`, 'aria-label': `${title} (${unit})`,
+        'data-key': key, 'data-unit': unit, 'data-fid': `in-${key}`, 'aria-label': `${title} (${unit})`,
       }),
-      h('button', { type: 'button', class: 'step-btn', 'data-act': 'inc', 'data-key': key, 'data-fid': `inc-${key}`, 'aria-label': `Increase ${title}` }, '+')),
+      h('button', { type: 'button', class: 'step-btn', 'data-act': 'inc', 'data-key': key, 'data-unit': unit, 'data-fid': `inc-${key}`, 'aria-label': `Increase ${title}` }, '+')),
     h('div', { class: 'chips' },
       quick.map((q) => h('button', {
         type: 'button', class: 'chip' + (value === q ? ' on' : ''), 'aria-pressed': String(value === q),
-        'data-act': 'set', 'data-key': key, 'data-val': q, 'data-fid': `q-${key}-${q}`,
+        'data-act': 'set', 'data-key': key, 'data-unit': unit, 'data-val': q, 'data-fid': `q-${key}-${q}`,
       }, String(q))),
       stored !== null && h('button', { type: 'button', class: 'chip clear', 'data-act': 'clear', 'data-key': key, 'data-fid': `clr-${key}` }, 'Clear')),
     key === 'quran' && stored !== null && stored > 0 && h('p', { class: 'hint-text', text: `≈ ${quranEquiv(unit, stored)}` }),
@@ -311,16 +313,18 @@ function fastingCard() {
 function infaqCard(settings) {
   const i = shownDay().infaq;
   const amount = state.day.infaq.amount;
+  // A recorded amount keeps its own currency; Settings applies to new ones.
+  const currency = (amount === null ? settings.currency : state.day.infaq.currency) || '';
   return h('section', { class: 'card' },
     h('div', { class: 'row-head' }, h('h3', { text: 'Infaq' })),
     h('div', { class: 'seg-group' },
       segButton('Done', i.done === true, { 'data-act': 'infaq', 'data-val': 'true', 'data-fid': 'inf-yes' }),
       segButton('Not done', i.done === false, { 'data-act': 'infaq', 'data-val': 'false', 'data-fid': 'inf-no' })),
     i.done === true && settings.infaqAmount && h('label', { class: 'amount' },
-      h('span', { class: 'chips-label', text: `Amount (optional, ${settings.currency || 'no currency'})` }),
+      h('span', { class: 'chips-label', text: `Amount (optional, ${currency || 'no currency'})` }),
       h('input', {
         class: 'text-input', type: 'text', inputmode: 'decimal', autocomplete: 'off',
-        placeholder: 'Not recorded', value: amount === null ? '' : String(amount), 'data-fid': 'in-amount', id: 'infaq-amount',
+        placeholder: 'Not recorded', value: amount === null ? '' : String(amount), 'data-currency': currency, 'data-fid': 'in-amount', id: 'infaq-amount',
       })));
 }
 
@@ -782,7 +786,7 @@ function onClick(e) {
       return render();
     case 'inc': {
       const v = getCount(key);
-      setCount(key, Math.min(AmalStore.MAX_COUNT, (v ?? 0) + (STEP[key] || 1)));
+      setCount(key, Math.min(AmalStore.MAX_COUNT, (v ?? 0) + (STEP[key] || 1)), t.dataset.unit);
       return render();
     }
     case 'dec': {
@@ -792,7 +796,7 @@ function onClick(e) {
       return render();
     }
     case 'set':
-      setCount(key, Number(val));
+      setCount(key, Number(val), t.dataset.unit);
       return render();
     case 'clear':
       setCount(key, null);
@@ -852,7 +856,7 @@ function onInput(e) {
   if (t.classList.contains('count-input')) {
     const digits = t.value.replace(/\D/g, '').slice(0, 4);
     if (digits !== t.value) t.value = digits;
-    setCount(t.dataset.key, digits === '' ? null : Math.min(AmalStore.MAX_COUNT, parseInt(digits, 10)));
+    setCount(t.dataset.key, digits === '' ? null : Math.min(AmalStore.MAX_COUNT, parseInt(digits, 10)), t.dataset.unit);
     t.classList.toggle('unset', digits === '');
   } else if (t.id === 'infaq-amount') {
     let v = t.value.replace(',', '.').replace(/[^0-9.]/g, '');
@@ -862,7 +866,7 @@ function onInput(e) {
     const n = v === '' || v === '.' ? null : Number(v);
     mutate((d) => {
       d.infaq.amount = n === null || !Number.isFinite(n) ? null : n;
-      d.infaq.currency = d.infaq.amount === null ? null : (SettingsManager.get('currency') || null);
+      d.infaq.currency = d.infaq.amount === null ? null : (t.dataset.currency || null);
     });
   }
 }

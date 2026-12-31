@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'amal-yaumi-v23';
+const CACHE_VERSION = 'amal-yaumi-v24';
 // Every app on this origin shares CacheStorage: only ever delete our own caches.
 const CACHE_PREFIX = 'amal-yaumi-';
 

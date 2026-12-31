@@ -9,6 +9,14 @@ The version shown in the app's Settings → About panel is read from the latest
 entry below (see `loadAppVersion()` in `js/app.js`), so this file is the single
 source of truth for the app version.
 
+## [0.4.6] - 2026-12-31
+
+### Fixed
+- Clearing a past Quran entry and typing a new number keeps the unit shown on the card,
+  instead of silently saving it with the unit chosen in Settings.
+- A recorded infaq amount is shown and edited in the currency it was entered in, also
+  after the currency label in Settings has changed.
+
 ## [0.4.5] - 2026-12-14
 
 ### Fixed
